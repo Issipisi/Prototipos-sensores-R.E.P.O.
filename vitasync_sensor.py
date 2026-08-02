@@ -27,6 +27,7 @@ from urllib.parse import urlparse, parse_qs
 import requests
 from google_auth_oauthlib.flow import Flow
 from google.auth.transport.requests import Request
+from google.auth.exceptions import RefreshError
 import google.oauth2.credentials
 
 # ── Configuración ─────────────────────────────────────────────────────────
@@ -58,8 +59,11 @@ PASOS_UMBRAL_OPT   = 10_000
 MINUTOS_UMBRAL_MIN  = 30
 MINUTOS_UMBRAL_OPT  = 60
 
-PASOS_P_MAX        = 20    # puntos máximos por pasos diarios
-MINUTOS_P_MAX       = 20   # puntos máximos por minutos de ejercicio
+PASOS_P_PISO       = 20    # piso garantizado al alcanzar PASOS_UMBRAL_MIN
+PASOS_P_MAX         = 40   # techo al alcanzar/superar PASOS_UMBRAL_OPT
+
+MINUTOS_P_PISO      = 20   # piso garantizado al alcanzar MINUTOS_UMBRAL_MIN
+MINUTOS_P_MAX       = 40   # techo al alcanzar/superar MINUTOS_UMBRAL_OPT
 
 # Bonus de racha activa (GDD §2.3.2)
 RACHA_NIVEL1_DIAS  = 2
@@ -69,17 +73,30 @@ RACHA_NIVEL2_BONUS = 100
 
 
 def puntos_pasos(pasos: int) -> int:
-    """P₁ = min(pasos / objetivo_pasos × P_máx, P_máx)"""
+    """P1: piso + rampa lineal + techo.
+    - Bajo el umbral mínimo: 0 pts (RF-S-07, se ignora el dato).
+    - Al alcanzar el mínimo: PASOS_P_PISO pts garantizados.
+    - Entre mínimo y óptimo: interpolación lineal entre PISO y MAX.
+    - Al alcanzar/superar el óptimo: PASOS_P_MAX pts (techo)."""
     if pasos < PASOS_UMBRAL_MIN:
         return 0
-    return min(int(pasos / PASOS_UMBRAL_OPT * PASOS_P_MAX), PASOS_P_MAX)
+    if pasos >= PASOS_UMBRAL_OPT:
+        return PASOS_P_MAX
+    rango = PASOS_UMBRAL_OPT - PASOS_UMBRAL_MIN
+    extra = PASOS_P_MAX - PASOS_P_PISO
+    return int(PASOS_P_PISO + extra * (pasos - PASOS_UMBRAL_MIN) / rango)
 
 
 def puntos_minutos(minutos: int) -> int:
-    """P₂ = min(minutos / objetivo_ejercicio × P_máx, P_máx)"""
+    """P2: piso + rampa lineal + techo, análoga a puntos_pasos()
+    pero sobre minutos de actividad moderada/intensa."""
     if minutos < MINUTOS_UMBRAL_MIN:
         return 0
-    return min(int(minutos / MINUTOS_UMBRAL_OPT * MINUTOS_P_MAX), MINUTOS_P_MAX)
+    if minutos >= MINUTOS_UMBRAL_OPT:
+        return MINUTOS_P_MAX
+    rango = MINUTOS_UMBRAL_OPT - MINUTOS_UMBRAL_MIN
+    extra = MINUTOS_P_MAX - MINUTOS_P_PISO
+    return int(MINUTOS_P_PISO + extra * (minutos - MINUTOS_UMBRAL_MIN) / rango)
 
 
 def bonus_racha(dias_racha: int) -> int:
@@ -161,9 +178,17 @@ def obtener_credenciales() -> google.oauth2.credentials.Credentials:
 
     if creds and creds.expired and creds.refresh_token:
         print("[OAuth] Token expirado. Renovando...")
-        creds.refresh(Request())
-        guardar_token(creds)
-        return creds
+        try:
+            creds.refresh(Request())
+            guardar_token(creds)
+            return creds
+        except RefreshError:
+            # El refresh_token fue revocado (frecuente en apps con estado
+            # de publicación "Prueba" en Google Cloud, donde Google
+            # invalida el refresh_token a los 7 días). Se descarta el
+            # token guardado y se cae al flujo completo de abajo.
+            print("[OAuth] El token fue revocado por Google. Se requiere nueva autorización.")
+            creds = None
 
     if creds and creds.valid:
         return creds
