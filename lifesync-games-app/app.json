@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "LifeSync Games",
+    "slug": "lifesync-games-app",
+    "scheme": "lifesyncgames",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/ITO-iso.png",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lifesync.games"
+    },
+    "android": {
+      "icon": "./assets/ITO-iso.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/ITO-iso.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.lifesync.games",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+        "data": [
+          { "scheme": "com.lifesync.games" }
+        ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "permissions": [
+        "ACTIVITY_RECOGNITION",
+        "HIGH_SAMPLING_RATE_SENSORS",
+        "PACKAGE_USAGE_STATS",
+        "BIND_ACCESSIBILITY_SERVICE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "WAKE_LOCK",
+        "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+      ]
+    },
+    "updates": {
+      "enabled": false,
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "plugins": [
+      "expo-web-browser"
+    ]
+  }
+}
